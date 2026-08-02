@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Climb — Planck birth to the electron freeze</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a0a0f;
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
+  canvas{display:block;cursor:grab;touch-action:none}
+  canvas.drag{cursor:grabbing}
+
+  #title{position:fixed;top:14px;left:16px;color:#7b8499;font-size:12px;
+    letter-spacing:.3px;line-height:1.5;pointer-events:none;max-width:320px}
+  #title b{display:block;color:#c9d3e4;font-size:13.5px;font-weight:600;
+    letter-spacing:.5px;margin-bottom:2px}
+
+  #legend{position:fixed;bottom:14px;left:16px;color:#5c6478;font-size:10.5px;
+    line-height:1.75;pointer-events:none}
+  #legend i{color:#8a93a8;font-style:normal}
+  #hint{position:fixed;bottom:14px;right:16px;color:#4e5567;font-size:10.5px;
+    pointer-events:none}
+
+  .lbl{position:absolute;font-size:12px;color:#c3cbd9;white-space:nowrap;
+    pointer-events:none;letter-spacing:.15px;
+    text-shadow:0 1px 3px #0a0a0f,0 0 10px rgba(10,10,15,.95)}
+  .lbl.big{font-size:13px;font-weight:600}
+  .lbl.region{font-size:11.5px;font-style:italic;color:#6d7689;letter-spacing:.2px}
+  .lbl.wrap{white-space:normal;width:190px;line-height:1.35}
+</style>
+</head>
+<body>
+<div id="title"><b>THE CLIMB</b>time-ordered: Planck birth (bottom) to the electron freeze (top)</div>
+<div id="legend"><i>dashed</i> — unsurveyed, length known only via measured G<br>
+<i>solid</i> — measured, G-free &nbsp;·&nbsp; <i>hollow rings</i> — G-referenced<br>
+<i>faded dots + dashed leaders</i> — ghosts: predicted, never observed</div>
+<div id="hint">drag to rotate · scroll to zoom</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+
+// ---------------- scene ----------------
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 300);
+let camZ = 18;
+camera.position.set(0, 0, camZ);
+
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x0a0a0f);
+document.body.appendChild(renderer.domElement);
+
+const pivot = new THREE.Group();
+pivot.rotation.y = 0.4;
+scene.add(pivot);
+
+// ---------------- geometry of the climb ----------------
+const S_TOP    = 11.3;          // top of drawn range (neutrino indicator)
+const S_ELEC   = 10.47;         // electron
+const S_SOLID  = 1.30;          // dashed below this, solid above
+const TURNS    = 7;             // open pitch over the full height
+const Y = s => s - S_TOP/2;                       // span -> world y (centered)
+const radiusAt = s => 0.18 + 1.5*Math.pow(s/S_ELEC, 2.2);   // funnel / flare
+const angleAt  = s => 2*Math.PI*TURNS*(s/S_TOP);
+
+// counter strand: opposite handedness, phased so the positron lands exactly
+// antipodal to the electron at span 10.47
+const PHI = 2*angleAt(S_ELEC) + Math.PI;
+const counterAngleAt = s => -angleAt(s) + PHI;
+
+function strandPoint(s, counter){
+  const r = radiusAt(s);
+  const a = counter ? counterAngleAt(s) : angleAt(s);
+  return new THREE.Vector3(r*Math.cos(a), Y(s), r*Math.sin(a));
+}
+
+const HELIX_COLOR = 0x9fb4c8;
+function strand(s0, s1, dashed, counter, opacity){
+  const pts = [], N = Math.max(40, Math.ceil((s1-s0)*140));
+  for(let i=0;i<=N;i++) pts.push(strandPoint(s0 + (s1-s0)*i/N, counter));
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  const m = dashed
+    ? new THREE.LineDashedMaterial({color:HELIX_COLOR, dashSize:0.11, gapSize:0.075,
+        transparent:true, opacity})
+    : new THREE.LineBasicMaterial({color:HELIX_COLOR, transparent:true, opacity});
+  const line = new THREE.Line(g, m);
+  if(dashed) line.computeLineDistances();
+  pivot.add(line);
+  return line;
+}
+// primary strand
+strand(0, S_SOLID,  true,  false, 0.95);
+strand(S_SOLID, S_TOP, false, false, 0.95);
+// counter-wound mirror strand
+strand(0, S_SOLID,  true,  true, 0.35);
+strand(S_SOLID, S_TOP, false, true, 0.35);
+
+// faint centre axis
+{
+  const g = new THREE.BufferGeometry().setFromPoints(
+    [new THREE.Vector3(0, Y(0), 0), new THREE.Vector3(0, Y(S_TOP), 0)]);
+  pivot.add(new THREE.Line(g, new THREE.LineBasicMaterial(
+    {color:0x232a38, transparent:true, opacity:0.9})));
+}
+
+// ---------------- labels ----------------
+const labels = [];
+const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _axis = new THREE.Vector3();
+
+function addLabel(text, color, anchor, side, cls, opts){
+  const el = document.createElement('div');
+  el.className = 'lbl' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  if(color) el.style.color = color;
+  document.body.appendChild(el);
+  labels.push(Object.assign({el, anchor, side, dot:null, always:false}, opts || {}));
+  return labels[labels.length-1];
+}
+
+const LM = [
+  {s:0.00,  t:'PLANCK BIRTH — the crossover; waist = Planck length',
+   c:0xdc2f4b, side: 1, dy: 0.00, ring:true,  big:true,  pad:1.15},
+  {s:0.32,  t:'gravity at unified strength',
+   c:0xef4444, side:-1, dy: 0.02, ring:true,  pad:1.05},
+  {s:1.30,  t:'GAUGE MEETING — last measured milepost (G-free); solid line begins',
+   c:0x7dd3fc, side: 1, dy: 0.30, big:true,  wrap:true, pad:1.25},
+  {s:7.81,  t:'ELECTROWEAK BREAKING (10⁻¹¹ s) — photon born, masses switch on',
+   c:0x38bdf8, side: 1, dy:-0.55, wrap:true, pad:1.05},
+  {s:7.88,  t:'top quark — FIRST mass on the ladder',
+   c:0xe879f9, side:-1, dy: 0.05, pad:1.00},
+  {s:7.95,  t:'Higgs',
+   c:0xa78bfa, side: 1, dy: 0.62, pad:1.00},
+  {s:8.9452, t:'proton',
+   c:0xfbbf24, side:-1, dy:-0.42, pad:1.00},
+  {s:9.21,  t:'QCD — hadron mass crystallizes (10⁻⁵ s)',
+   c:0xfb923c, side: 1, dy: 0.02, pad:1.05},
+  {s:9.39,  t:'muon',
+   c:0x2dd4bf, side:-1, dy: 0.42, pad:1.00},
+  {s:S_ELEC, t:'ELECTRON (~3 s) — α freezes at 137.036; chemistry begins above',
+   c:0x4ade80, side:-1, dy: 0.30, big:true, wrap:true, pad:1.10},
+];
+
+const rings = [];
+function hex(c){ return '#' + c.toString(16).padStart(6, '0'); }
+
+function placeMarker(s, colour, opts){
+  const p = strandPoint(s, !!opts.counter);
+  if(opts.ring){
+    const rg = new THREE.RingGeometry(opts.big ? 0.15 : 0.115, opts.big ? 0.215 : 0.165, 44);
+    const rm = new THREE.MeshBasicMaterial({color:colour, side:THREE.DoubleSide, transparent:true});
+    const ring = new THREE.Mesh(rg, rm);
+    ring.position.copy(p);
+    pivot.add(ring); rings.push(ring);
+  } else {
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(opts.big ? 0.135 : 0.09, 20, 14),
+      new THREE.MeshBasicMaterial({color:colour}));
+    dot.position.copy(p);
+    pivot.add(dot);
+  }
+  return p;
+}
+
+for(const m of LM){
+  const p = placeMarker(m.s, m.c, m);
+  const ax = m.side * (radiusAt(m.s) + m.pad);
+  const anchor = new THREE.Vector3(ax, Y(m.s) + m.dy, 0);
+  const lg = new THREE.BufferGeometry().setFromPoints([p, anchor]);
+  pivot.add(new THREE.Line(lg, new THREE.LineBasicMaterial(
+    {color:0x8c97ab, transparent:true, opacity:0.5})));
+  const cls = (m.big ? 'big' : '') + (m.wrap ? ' wrap' : '');
+  const L = addLabel(m.t, hex(m.c), anchor, m.side, cls.trim());
+  L.dot = p.clone();
+}
+
+// positron — on the counter strand, antipodal to the electron
+{
+  const c = 0xf472b6;
+  const p = placeMarker(S_ELEC, c, {counter:true});
+  const anchor = new THREE.Vector3(radiusAt(S_ELEC) + 1.10, Y(S_ELEC) - 0.55, 0);
+  const lg = new THREE.BufferGeometry().setFromPoints([p, anchor]);
+  pivot.add(new THREE.Line(lg, new THREE.LineBasicMaterial(
+    {color:0x8c97ab, transparent:true, opacity:0.5})));
+  const L = addLabel('positron — antipode, mirrored latitude −0.418°', hex(c),
+                     anchor, 1, 'wrap');
+  L.dot = p.clone();
+}
+
+// ---------------- ghost & fuzz landmarks ----------------
+// GHOST — predicted but never observed: 45% dot, dashed leader, dimmed text.
+// FUZZ  — mass that is built out of the cloud itself: soft radial sprite,
+//         solid leader.
+const FUZZ_TEX = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0.00, 'rgba(255,255,255,1)');
+  g.addColorStop(0.22, 'rgba(255,255,255,0.62)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.20)');
+  g.addColorStop(1.00, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
+// dy values below are a solved vertical packing: the bottom of the ladder holds
+// six labels inside ~1.3 spans, so the long ones are lifted clear of the fixed
+// existing anchors and reached by their leader lines.
+const NEW_LM = [
+  {s:0.65, ghost:true, c:0x8a5fa8, side: 1, dy: 2.65, pad:1.20, wrap:true,
+   t:'GUT monopole (~5×10¹⁷ GeV) — mass = X/α_local: exactly one local span below the X; never observed (its absence motivated inflation)'},
+  {s:1.28, ghost:true, c:0xc05050, side:-1, dy: 0.32, pad:1.30, wrap:true,
+   t:'X boson (~2×10¹⁶ GeV) — mediated quark↔lepton; removed by ~10⁻³⁸ s; its decay is a candidate mint of the matter excess'},
+  {s:1.32, ghost:true, c:0xb06868, side:-1, dy: 1.73, pad:1.60, wrap:true,
+   t:'Y boson — the X’s partner, same scale, same fate'},
+  {s:9.02, fuzz:true,  c:0xd08830, side: 1, dy: 1.98, pad:0.85, wrap:true,
+   t:'gluon — massless by law, ~650 MeV by behavior (dynamical mass; fuzz-built: the cloud IS the mass)'},
+  // 0.0003 spans below the proton — the two markers genuinely overlap, which is
+  // the honest picture: the whisker is smaller than a dot.
+  {s:8.9449, fuzz:true, c:0xb89a50, side:-1, dy:-2.25, pad:0.75, wrap:true,
+   t:'neutron — 0.0003 spans below the proton — 1.29 MeV: the whisker that makes free neutrons decay and bound nuclei live.'},
+];
+
+for(const m of NEW_LM){
+  const p = strandPoint(m.s, false);
+
+  if(m.fuzz){
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:FUZZ_TEX, color:m.c, transparent:true, opacity:0.8, depthWrite:false}));
+    spr.position.copy(p);
+    spr.scale.set(0.66, 0.66, 1);
+    pivot.add(spr);
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.052, 14, 10),
+      new THREE.MeshBasicMaterial({color:m.c, transparent:true, opacity:0.9}));
+    core.position.copy(p);
+    pivot.add(core);
+  } else {
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.088, 18, 12),
+      new THREE.MeshBasicMaterial({color:m.c, transparent:true, opacity:0.45}));
+    dot.position.copy(p);
+    pivot.add(dot);
+  }
+
+  const anchor = new THREE.Vector3(m.side*(radiusAt(m.s) + m.pad), Y(m.s) + m.dy, 0);
+  const lg = new THREE.BufferGeometry().setFromPoints([p, anchor]);
+  let leader;
+  if(m.ghost){
+    leader = new THREE.Line(lg, new THREE.LineDashedMaterial(
+      {color:0x8c97ab, dashSize:0.085, gapSize:0.07, transparent:true, opacity:0.45}));
+    leader.computeLineDistances();
+  } else {
+    leader = new THREE.Line(lg, new THREE.LineBasicMaterial(
+      {color:0x8c97ab, transparent:true, opacity:0.5}));
+  }
+  pivot.add(leader);
+
+  const L = addLabel(m.t + (m.ghost ? ' (ghost)' : ''), hex(m.c), anchor, m.side,
+                     m.wrap ? 'wrap' : '', m.ghost ? {dim:0.7} : {});
+  L.dot = p.clone();
+}
+
+// region annotations — side text, no dots, always visible
+addLabel('unsurveyed stretch (~1.3 spans) — length is the open number', null,
+  new THREE.Vector3(-1.75, Y(-0.50), 0), -1, 'region wrap', {always:true});
+addLabel('ghosts: the stretch’s predicted residents — formed, then removed', null,
+  new THREE.Vector3(-1.90, Y(3.95), 0), -1, 'region wrap', {always:true});
+addLabel('THE DESERT — 6.5 empty spans; the universe’s first 10⁻¹¹ s', null,
+  new THREE.Vector3( 1.35, Y(4.75), 0),  1, 'region wrap', {always:true});
+addLabel('↑ toward the neutrino band (~3.3 spans further) and chemistry', null,
+  new THREE.Vector3( 0.60, Y(12.05), 0), 1, 'region wrap', {always:true});
+
+// ---------------- label projection + behind-test ----------------
+function updateLabels(){
+  pivot.updateMatrixWorld();
+  camera.updateMatrixWorld();
+  for(const L of labels){
+    _p.copy(L.anchor).applyMatrix4(pivot.matrixWorld);
+    // fade out when the marker passes behind the body of the helix.
+    // measured as real depth behind the central axis, so near-axis markers
+    // low on the funnel (which nothing can occlude) stay readable.
+    let fade = 1;
+    if(!L.always && L.dot){
+      _q.copy(L.dot).applyMatrix4(pivot.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      _axis.set(0, L.dot.y, 0)
+        .applyMatrix4(pivot.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      const depth = _axis.z - _q.z;                 // > 0 when behind the axis
+      fade = 1 - Math.min(Math.max((depth - 0.20)/0.25, 0), 1);
+    }
+    if(fade <= 0.01){ L.el.style.display = 'none'; continue; }
+    L.el.style.opacity = fade * (L.dim || 1);
+    // the axis at this height, in screen space — text always runs outward from it
+    _axis.set(0, L.anchor.y, 0).applyMatrix4(pivot.matrixWorld).project(camera);
+    _p.project(camera);
+    if(_p.z > 1){ L.el.style.display = 'none'; continue; }
+    L.el.style.display = 'block';
+    L.el.style.left = ((_p.x*0.5 + 0.5)*innerWidth) + 'px';
+    L.el.style.top  = ((-_p.y*0.5 + 0.5)*innerHeight) + 'px';
+    const outward = (_p.x >= _axis.x) ? 1 : -1;
+    L.el.style.transform = outward > 0
+      ? 'translate(8px,-50%)'
+      : 'translate(calc(-100% - 8px),-50%)';
+    L.el.style.textAlign = outward > 0 ? 'left' : 'right';
+  }
+}
+
+// ---------------- interaction ----------------
+let dragging = false, lastX = 0, lastY = 0, lastMove = performance.now();
+const cv = renderer.domElement;
+
+cv.addEventListener('pointerdown', e => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  cv.setPointerCapture(e.pointerId); cv.classList.add('drag');
+  lastMove = performance.now();
+});
+cv.addEventListener('pointermove', e => {
+  if(!dragging) return;
+  pivot.rotation.y += (e.clientX - lastX) * 0.005;
+  pivot.rotation.x += (e.clientY - lastY) * 0.005;
+  pivot.rotation.x = Math.max(-1.1, Math.min(1.1, pivot.rotation.x));
+  lastX = e.clientX; lastY = e.clientY;
+  lastMove = performance.now();
+});
+function endDrag(){ dragging = false; cv.classList.remove('drag'); lastMove = performance.now(); }
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+
+addEventListener('wheel', e => {
+  camZ *= Math.exp(e.deltaY * 0.0012);
+  camZ = Math.max(7, Math.min(30, camZ));
+  camera.position.z = camZ;
+  lastMove = performance.now();
+}, {passive:true});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------------- animate ----------------
+const _rq = new THREE.Quaternion();
+function animate(tms){
+  const t = tms * 0.001;
+  if(!dragging && performance.now() - lastMove > 3000){
+    pivot.rotation.y += 0.0015;                 // slow idle auto-rotation
+  }
+  pivot.updateMatrixWorld();
+  _rq.copy(pivot.quaternion).invert().multiply(camera.quaternion);
+  rings.forEach((r, i) => {
+    r.quaternion.copy(_rq);                     // always face the camera
+    const k = 1 + 0.14*Math.sin(t*1.9 + i*2.1); // gentle pulse
+    r.scale.setScalar(k);
+    r.material.opacity = 0.72 + 0.26*Math.sin(t*1.9 + i*2.1);
+  });
+  renderer.render(scene, camera);
+  updateLabels();
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

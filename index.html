@@ -33,10 +33,13 @@
 <div id="title"><b>THE CLIMB</b>time-ordered: Planck birth (bottom) to the electron freeze (top)</div>
 <div id="legend"><i>dashed</i> — unsurveyed, length known only via measured G<br>
 <i>solid</i> — measured, G-free &nbsp;·&nbsp; <i>hollow rings</i> — G-referenced<br>
-<i>faded dots + dashed leaders</i> — ghosts: predicted, never observed</div>
+<i>faded dots + dashed leaders</i> — ghosts: predicted, never observed<br>
+<i>solid dots</i> — measured<br>
+<i>soft glow</i> — fuzz-built: mass self-generated, not donated<br>
+radius and angular position are stylized — only vertical span is quantitative</div>
 <div id="hint">drag to rotate · scroll to zoom</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="three.min.js"></script>
 <script>
 'use strict';
 
@@ -60,10 +63,9 @@ scene.add(pivot);
 const S_TOP    = 11.3;          // top of drawn range (neutrino indicator)
 const S_ELEC   = 10.47;         // electron
 const S_SOLID  = 1.30;          // dashed below this, solid above
-const TURNS    = 7;             // open pitch over the full height
 const Y = s => s - S_TOP/2;                       // span -> world y (centered)
 const radiusAt = s => 0.18 + 1.5*Math.pow(s/S_ELEC, 2.2);   // funnel / flare
-const angleAt  = s => 2*Math.PI*TURNS*(s/S_TOP);
+const angleAt  = s => 2*Math.PI*s;       // 1 span = 1 turn; longitude = frac(span)
 
 // counter strand: opposite handedness, phased so the positron lands exactly
 // antipodal to the electron at span 10.47
@@ -212,9 +214,9 @@ const FUZZ_TEX = (() => {
 const NEW_LM = [
   {s:0.65, ghost:true, c:0x8a5fa8, side: 1, dy: 2.65, pad:1.20, wrap:true,
    t:'GUT monopole (~5×10¹⁷ GeV) — mass = X/α_local: exactly one local span below the X; never observed (its absence motivated inflation)'},
-  {s:1.28, ghost:true, c:0xc05050, side:-1, dy: 0.32, pad:1.30, wrap:true,
+  {s:1.3036, ghost:true, c:0xc05050, side:-1, dy: 0.32, pad:1.30, wrap:true,
    t:'X boson (~2×10¹⁶ GeV) — mediated quark↔lepton; removed by ~10⁻³⁸ s; its decay is a candidate mint of the matter excess'},
-  {s:1.32, ghost:true, c:0xb06868, side:-1, dy: 1.73, pad:1.60, wrap:true,
+  {s:1.3036, ghost:true, c:0xb06868, side:-1, dy: 1.73, pad:1.60, wrap:true,
    t:'Y boson — the X’s partner, same scale, same fate'},
   {s:9.02, fuzz:true,  c:0xd08830, side: 1, dy: 1.98, pad:0.85, wrap:true,
    t:'gluon — massless by law, ~650 MeV by behavior (dynamical mass; fuzz-built: the cloud IS the mass)'},

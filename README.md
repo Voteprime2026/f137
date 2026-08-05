@@ -16,12 +16,19 @@ What makes it different from every other "powers of ten" visualization is the
 
 Drag to rotate, scroll to zoom. It resumes a slow auto-rotation when idle.
 
+**Only vertical position is quantitative.** Height is the span coordinate, and
+the helix makes exactly one turn per span, so a mark's longitude is the
+fractional part of its span. The radius — the flare of the funnel — is stylized
+and carries no meaning.
+
 ## Files
 
-- `index.html` — the visualization; a single self-contained page
+- `index.html` — the visualization
+- `three.min.js` — three.js r128, vendored locally (r128 specifically: later
+  versions removed APIs this file uses)
 - `CNAME` — custom domain for GitHub Pages
 
 ## Notes
 
-The page loads three.js (r128) from a CDN, so it needs a network connection.
-Inlining the library is the first step toward an offline / installable version.
+No CDN, no build step, no external requests — the page is these two files and
+runs offline once loaded.

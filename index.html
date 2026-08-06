@@ -36,6 +36,7 @@
 <i>faded dots + dashed leaders</i> — ghosts: predicted, never observed<br>
 <i>solid dots</i> — measured<br>
 <i>soft glow</i> — fuzz-built: mass self-generated, not donated<br>
+<i>warm strand</i> — the counter-wound mirror; its resident is the positron<br>
 radius and angular position are stylized — only vertical span is quantitative</div>
 <div id="hint">drag to rotate · scroll to zoom</div>
 
@@ -61,7 +62,7 @@ scene.add(pivot);
 
 // ---------------- geometry of the climb ----------------
 const S_TOP    = 11.3;          // top of drawn range (neutrino indicator)
-const S_ELEC   = 10.47;         // electron
+const S_ELEC   = 10.4726;       // electron — ln(E_P/m_e c^2)/ln(137.036), 4 dp
 const S_SOLID  = 1.30;          // dashed below this, solid above
 const Y = s => s - S_TOP/2;                       // span -> world y (centered)
 const radiusAt = s => 0.18 + 1.5*Math.pow(s/S_ELEC, 2.2);   // funnel / flare
@@ -78,15 +79,17 @@ function strandPoint(s, counter){
   return new THREE.Vector3(r*Math.cos(a), Y(s), r*Math.sin(a));
 }
 
-const HELIX_COLOR = 0x9fb4c8;
+const HELIX_COLOR   = 0x9fb4c8;   // matter strand — cool
+const COUNTER_COLOR = 0xc98fb4;   // antimatter strand — warm, echoes the positron
 function strand(s0, s1, dashed, counter, opacity){
   const pts = [], N = Math.max(40, Math.ceil((s1-s0)*140));
   for(let i=0;i<=N;i++) pts.push(strandPoint(s0 + (s1-s0)*i/N, counter));
   const g = new THREE.BufferGeometry().setFromPoints(pts);
+  const col = counter ? COUNTER_COLOR : HELIX_COLOR;
   const m = dashed
-    ? new THREE.LineDashedMaterial({color:HELIX_COLOR, dashSize:0.11, gapSize:0.075,
+    ? new THREE.LineDashedMaterial({color:col, dashSize:0.11, gapSize:0.075,
         transparent:true, opacity})
-    : new THREE.LineBasicMaterial({color:HELIX_COLOR, transparent:true, opacity});
+    : new THREE.LineBasicMaterial({color:col, transparent:true, opacity});
   const line = new THREE.Line(g, m);
   if(dashed) line.computeLineDistances();
   pivot.add(line);
@@ -96,8 +99,8 @@ function strand(s0, s1, dashed, counter, opacity){
 strand(0, S_SOLID,  true,  false, 0.95);
 strand(S_SOLID, S_TOP, false, false, 0.95);
 // counter-wound mirror strand
-strand(0, S_SOLID,  true,  true, 0.35);
-strand(S_SOLID, S_TOP, false, true, 0.35);
+strand(0, S_SOLID,  true,  true, 0.50);
+strand(S_SOLID, S_TOP, false, true, 0.50);
 
 // faint centre axis
 {
@@ -181,6 +184,14 @@ for(const m of LM){
 {
   const c = 0xf472b6;
   const p = placeMarker(S_ELEC, c, {counter:true});
+  // thin concentric ring — reads as mirrored/paired, not fuzzy. Pushed into
+  // `rings` so animate() keeps it camera-facing.
+  const pring = new THREE.Mesh(
+    new THREE.RingGeometry(0.185, 0.210, 44),
+    new THREE.MeshBasicMaterial({color:c, side:THREE.DoubleSide,
+      transparent:true, opacity:0.55}));
+  pring.position.copy(p);
+  pivot.add(pring); rings.push(pring);
   const anchor = new THREE.Vector3(radiusAt(S_ELEC) + 1.10, Y(S_ELEC) - 0.55, 0);
   const lg = new THREE.BufferGeometry().setFromPoints([p, anchor]);
   pivot.add(new THREE.Line(lg, new THREE.LineBasicMaterial(

@@ -70,7 +70,7 @@ const angleAt  = s => 2*Math.PI*s;       // 1 span = 1 turn; longitude = frac(sp
 
 // counter strand: opposite handedness, phased so the positron lands exactly
 // antipodal to the electron at span 10.47
-const PHI = 2*angleAt(S_ELEC) + Math.PI;
+const PHI = 2*angleAt(S_ELEC);   // strand crossings land on the 0.00/0.50 cords
 const counterAngleAt = s => -angleAt(s) + PHI;
 
 function strandPoint(s, counter){

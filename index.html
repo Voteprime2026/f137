@@ -69,7 +69,7 @@ const radiusAt = s => 0.18 + 1.5*Math.pow(s/S_ELEC, 2.2);   // funnel / flare
 const angleAt  = s => 2*Math.PI*s;       // 1 span = 1 turn; longitude = frac(span)
 
 // counter strand: opposite handedness, phased so the positron lands exactly
-// antipodal to the electron at span 10.47
+// coincident with the electron at span 10.47, opposite winding
 const PHI = 2*angleAt(S_ELEC);   // strand crossings land on the 0.00/0.50 cords
 const counterAngleAt = s => -angleAt(s) + PHI;
 
@@ -180,7 +180,7 @@ for(const m of LM){
   L.dot = p.clone();
 }
 
-// positron — on the counter strand, antipodal to the electron
+// positron — on the counter strand, coincident with the electron, opposite winding
 {
   const c = 0xf472b6;
   const p = placeMarker(S_ELEC, c, {counter:true});
@@ -196,7 +196,7 @@ for(const m of LM){
   const lg = new THREE.BufferGeometry().setFromPoints([p, anchor]);
   pivot.add(new THREE.Line(lg, new THREE.LineBasicMaterial(
     {color:0x8c97ab, transparent:true, opacity:0.5})));
-  const L = addLabel('positron — antipode, mirrored latitude −0.418°', hex(c),
+  const L = addLabel('positron — mirror of the electron: same spot, opposite winding; latitude −0.418°', hex(c),
                      anchor, 1, 'wrap');
   L.dot = p.clone();
 }
